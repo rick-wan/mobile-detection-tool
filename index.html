@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>移动端环境检测工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-white mb-4">移动端环境检测工具</h1>
+            <p class="text-white/80 text-lg">专业的移动设备环境安全检测平台</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Gemini 检测 -->
+            <div class="card">
+                <h2 class="text-xl font-semibold text-gray-800 mb-3">Gemini 检测</h2>
+                <p class="text-gray-600 mb-4">基于Google Gemini技术的移动端环境检测，提供全面的设备分析。</p>
+                <a href="gemini.html" class="btn">开始检测</a>
+            </div>
+
+            <!-- Claude 检测 -->
+            <div class="card">
+                <h2 class="text-xl font-semibold text-gray-800 mb-3">Claude 检测</h2>
+                <p class="text-gray-600 mb-4">使用Anthropic Claude技术的智能检测系统，深度分析设备特征。</p>
+                <a href="claude.html" class="btn">开始检测</a>
+            </div>
+
+            <!-- 火山检测 -->
+            <div class="card">
+                <h2 class="text-xl font-semibold text-gray-800 mb-3">火山检测</h2>
+                <p class="text-gray-600 mb-4">火山引擎驱动的检测工具，快速识别异常环境。</p>
+                <a href="火山.html" class="btn">开始检测</a>
+            </div>
+        </div>
+
+        <div class="mt-12 text-center">
+            <div class="card">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">使用说明</h3>
+                <div class="text-gray-600 space-y-2">
+                    <p>• 选择任意检测工具开始分析</p>
+                    <p>• 允许浏览器权限以获得最佳检测效果</p>
+                    <p>• 检测结果仅供参考，请结合实际情况判断</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 
