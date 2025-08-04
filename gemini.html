@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>移动端环境检测面板 (升级版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-content {
+            flex-grow: 1;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-gray-800">移动端环境安全检测</h1>
+            <p class="mt-2 text-gray-600">通过分析设备环境和行为特征，评估访问风险</p>
+        </header>
+
+        <!-- 结果汇总 -->
+        <div class="card mb-8">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">综合评估</h2>
+            <div class="flex flex-col sm:flex-row items-center justify-between">
+                <div>
+                    <p class="text-lg text-gray-600">可疑度评分:</p>
+                    <p id="total-score" class="text-5xl font-bold text-gray-800">-</p>
+                </div>
+                <div class="mt-4 sm:mt-0 sm:ml-6 text-center sm:text-right">
+                    <p id="final-result" class="text-2xl font-semibold text-gray-500">正在分析...</p>
+                    <p id="result-desc" class="text-sm text-gray-500 mt-1">请稍候，正在收集所有指标。</p>
+                </div>
+            </div>
+            <div class="mt-4 h-4 w-full bg-gray-200 rounded-full overflow-hidden">
+                <div id="score-bar" class="h-full bg-gray-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- 检测项网格 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            
+            <!-- WebGL 信息 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">WebGL GPU 信息</h3>
+                <div id="webgl-info" class="card-content mt-2 text-sm text-gray-800 break-all">查询中...</div>
+                <p class="text-xs text-gray-500 mt-2">核心指标：识别桌面或虚拟化GPU伪装的环境。</p>
+            </div>
+
+            <!-- 运动传感器 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">运动传感器</h3>
+                <div id="motion-status" class="card-content mt-2 text-gray-800">等待事件...</div>
+                <p class="text-xs text-gray-500 mt-2">真实设备静止时也有轻微抖动（噪音）。</p>
+            </div>
+
+            <!-- 触摸事件分析 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">触摸事件分析</h3>
+                <div id="touch-analysis" class="card-content mt-2 text-gray-800">
+                    <p>请在页面任意位置进行触摸操作...</p>
+                </div>
+                <p class="text-xs text-gray-500 mt-2">自动分析首次触摸的物理特征。</p>
+            </div>
+
+            <!-- 电池状态 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">电池状态</h3>
+                <div id="battery-status" class="card-content mt-2 text-gray-800">查询中...</div>
+                <p id="battery-desc" class="text-xs text-gray-500 mt-2">API不可用或数据恒定不变是可疑信号。</p>
+            </div>
+            
+            <!-- 浏览器插件 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">浏览器插件</h3>
+                <div id="plugins-info" class="card-content mt-2 text-gray-800">检测中...</div>
+                <p class="text-xs text-gray-500 mt-2">无头浏览器或纯净环境的插件数量通常为0。</p>
+            </div>
+            
+            <!-- 网络类型 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">网络类型</h3>
+                <div id="network-info" class="card-content mt-2 text-gray-800">检测中...</div>
+                <p class="text-xs text-gray-500 mt-2">移动端专用应用不应出现“以太网”。</p>
+            </div>
+
+            <!-- 最大触摸点 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">最大触摸点数</h3>
+                <p id="max-touch-points" class="text-4xl font-bold mt-2 text-gray-800">-</p>
+                <p id="max-touch-points-desc" class="text-xs text-gray-500 mt-2">正在检测...</p>
+            </div>
+
+            <!-- Canvas 指纹 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">Canvas 指纹</h3>
+                <p id="canvas-fingerprint" class="text-lg font-mono mt-2 text-gray-800 break-all">生成中...</p>
+                <p class="text-xs text-gray-500 mt-2">用于识别配置相同的模拟器集群。</p>
+            </div>
+
+            <!-- IP 地址 -->
+            <div class="card">
+                <h3 class="font-semibold text-gray-700">IP 地址 (信息)</h3>
+                <p id="ip-address" class="text-2xl font-mono mt-2 text-gray-800 break-all">查询中...</p>
+                <p class="text-xs text-gray-500 mt-2">注：IP信誉需在服务端进行深度分析。</p>
+            </div>
+
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    let suspicionScore = 0;
+    const MAX_SCORE = 150; // Increased max score for more checks
+    let touchAnalyzed = false;
+
+    function updateScore(points, checkName, reason) {
+        suspicionScore = Math.max(0, Math.min(MAX_SCORE, suspicionScore + points));
+        
+        const scoreElement = document.getElementById('total-score');
+        scoreElement.textContent = Math.round(suspicionScore);
+
+        const scoreBar = document.getElementById('score-bar');
+        const percentage = (suspicionScore / MAX_SCORE) * 100;
+        scoreBar.style.width = `${percentage}%`;
+
+        const finalResult = document.getElementById('final-result');
+        const resultDesc = document.getElementById('result-desc');
+        
+        let riskLevel = '低风险 (可能为真人)';
+        let riskColor = 'text-green-500';
+        let barColor = 'bg-green-500';
+        let riskDesc = '大部分指标符合真实移动设备特征。';
+
+        if (suspicionScore >= 80) {
+            riskLevel = '高风险 (可能为外挂)';
+            riskColor = 'text-red-500';
+            barColor = 'bg-red-500';
+            riskDesc = '检测到多个模拟环境或自动化脚本的强特征。';
+        } else if (suspicionScore >= 40) {
+            riskLevel = '中风险 (可疑)';
+            riskColor = 'text-amber-500';
+            barColor = 'bg-amber-500';
+            riskDesc = '部分指标异常，建议增加二次验证。';
+        }
+        
+        finalResult.textContent = riskLevel;
+        finalResult.className = `text-2xl font-semibold ${riskColor}`;
+        scoreBar.className = `h-full ${barColor} rounded-full transition-all duration-500`;
+        resultDesc.textContent = riskDesc;
+    }
+
+    // NEW: WebGL Info
+    function checkWebGL() {
+        const infoEl = document.getElementById('webgl-info');
+        try {
+            const canvas = document.createElement('canvas');
+            const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (!gl) {
+                infoEl.textContent = 'WebGL 不可用';
+                updateScore(15, 'WebGL', 'WebGL not available');
+                return;
+            }
+            const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+            const vendor = gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+            const renderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+            
+            infoEl.innerHTML = `<strong>供应商:</strong> ${vendor}<br><strong>渲染器:</strong> ${renderer}`;
+            
+            const suspiciousKeywords = ['llvmpipe', 'swiftshader', 'vmware', 'virtualbox', 'nvidia', 'geforce', 'radeon', 'intel'];
+            const rendererLower = renderer.toLowerCase();
+            if (suspiciousKeywords.some(keyword => rendererLower.includes(keyword))) {
+                updateScore(40, 'WebGL', `Suspicious GPU Renderer: ${renderer}`);
+            } else {
+                updateScore(-15, 'WebGL', 'Mobile GPU detected');
+            }
+        } catch (e) {
+            infoEl.textContent = '获取WebGL信息失败';
+            updateScore(10, 'WebGL', 'Error getting WebGL info');
+        }
+    }
+
+    // NEW: Browser Plugins
+    function checkPlugins() {
+        const infoEl = document.getElementById('plugins-info');
+        const plugins = navigator.plugins || [];
+        infoEl.textContent = `检测到 ${plugins.length} 个插件`;
+        if (plugins.length === 0) {
+            updateScore(20, 'Plugins', 'No browser plugins found');
+        } else if (plugins.length <= 3) {
+            updateScore(10, 'Plugins', 'Very few plugins found');
+        } else {
+            updateScore(-5, 'Plugins', 'Normal number of plugins');
+        }
+    }
+
+    // NEW: Network Type
+    function checkNetworkType() {
+        const infoEl = document.getElementById('network-info');
+        const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (connection && connection.effectiveType) {
+            infoEl.textContent = `有效网络类型: ${connection.effectiveType}`;
+            if (connection.effectiveType.includes('ethernet')) {
+                updateScore(15, 'Network', 'Ethernet connection detected');
+            } else {
+                updateScore(-5, 'Network', 'Cellular/WiFi connection');
+            }
+        } else {
+            infoEl.textContent = '无法检测网络类型';
+            updateScore(5, 'Network', 'API not available');
+        }
+    }
+
+    // UPDATED: Global Touch Event Analysis
+    function analyzeTouchEvent(e) {
+        if (touchAnalyzed) return;
+        touchAnalyzed = true;
+
+        const touch = e.touches[0];
+        const analysisEl = document.getElementById('touch-analysis');
+        let analysis = '';
+        let scoreChange = 0;
+
+        if (touch.radiusX === 0 || touch.radiusY === 0) {
+            analysis = '触摸半径为0 (高危)';
+            scoreChange = 25;
+        } else if (touch.radiusX === 1 && touch.radiusY === 1) {
+            analysis = '触摸半径为1 (可疑)';
+            scoreChange = 15;
+        } else {
+            analysis = '触摸特征正常';
+            scoreChange = -10;
+        }
+        
+        analysisEl.innerHTML = `
+            <p class="font-bold">${analysis}</p>
+            <p class="text-sm">半径X/Y: ${touch.radiusX.toFixed(2)} / ${touch.radiusY.toFixed(2)}</p>
+        `;
+        updateScore(scoreChange, 'TouchEvent', analysis);
+    }
+
+    // --- Existing Checks (with minor adjustments) ---
+
+    async function checkIpAddress() {
+        try {
+            const response = await fetch('https://api.ipify.org?format=json');
+            const data = await response.json();
+            document.getElementById('ip-address').textContent = data.ip;
+        } catch (error) {
+            document.getElementById('ip-address').textContent = '查询失败';
+        }
+    }
+
+    function checkCanvasFingerprint() {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.textBaseline = "top"; ctx.font = "14px 'Arial'"; ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#f60"; ctx.fillRect(125, 1, 62, 20); ctx.fillStyle = "#069";
+        ctx.fillText("BrowserLeaks.com", 2, 15); ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+        ctx.fillText("BrowserLeaks.com", 4, 17);
+        const dataUrl = canvas.toDataURL();
+        let hash = 0;
+        for (let i = 0; i < dataUrl.length; i++) {
+            hash = ((hash << 5) - hash) + dataUrl.charCodeAt(i);
+            hash |= 0;
+        }
+        document.getElementById('canvas-fingerprint').textContent = hash;
+    }
+
+    function checkMaxTouchPoints() {
+        const points = navigator.maxTouchPoints || 0;
+        document.getElementById('max-touch-points').textContent = points;
+        const descEl = document.getElementById('max-touch-points-desc');
+        if (points < 1) {
+            descEl.textContent = '非触摸设备，可疑度高。';
+            updateScore(40, 'TouchPoints', 'Device does not support touch');
+        } else {
+            descEl.textContent = '支持触摸，符合移动设备特征。';
+            if (points === 1) updateScore(15, 'TouchPoints', 'Only single touch point');
+            else updateScore(-10, 'TouchPoints', 'Multi-touch supported');
+        }
+    }
+
+    async function checkBatteryStatus() {
+        const statusEl = document.getElementById('battery-status');
+        if ('getBattery' in navigator) {
+            try {
+                const battery = await navigator.getBattery();
+                const level = Math.round(battery.level * 100);
+                const charging = battery.charging ? '是' : '否';
+                statusEl.innerHTML = `电量: ${level}%, 正在充电: ${charging}`;
+                if(level === 100 && !battery.charging) updateScore(10, 'Battery', '100% level but not charging');
+                else updateScore(-5, 'Battery', 'Battery API normal');
+            } catch (error) {
+                statusEl.textContent = '获取失败';
+                updateScore(5, 'Battery', 'Failed to get battery status');
+            }
+        } else {
+            statusEl.textContent = 'API 不可用';
+            updateScore(20, 'Battery', 'Battery API not supported');
+        }
+    }
+
+    function checkMotion() {
+        const statusEl = document.getElementById('motion-status');
+        if ('DeviceMotionEvent' in window) {
+            let eventCount = 0; let totalMotion = 0;
+            const motionHandler = (event) => {
+                eventCount++;
+                const { x, y, z } = event.accelerationIncludingGravity;
+                if (x !== null) totalMotion += Math.abs(x) + Math.abs(y) + Math.abs(z);
+                if (eventCount >= 10) {
+                    window.removeEventListener('devicemotion', motionHandler);
+                    if (totalMotion === 0) {
+                        statusEl.textContent = '无运动数据 (高危)';
+                        updateScore(30, 'Motion', 'Sensor data is null');
+                    } else if (totalMotion < 2) {
+                        statusEl.textContent = '数据几乎无变化 (可疑)';
+                        updateScore(15, 'Motion', 'Sensor data has no noise');
+                    } else {
+                        statusEl.textContent = '检测到运动数据 (正常)';
+                        updateScore(-15, 'Motion', 'Sensor data is normal');
+                    }
+                }
+            };
+            window.addEventListener('devicemotion', motionHandler);
+            setTimeout(() => {
+                if (eventCount === 0) {
+                    window.removeEventListener('devicemotion', motionHandler);
+                    statusEl.textContent = 'API可用但无事件 (高危)';
+                    updateScore(40, 'Motion', 'API exists but no events fired');
+                }
+            }, 2000);
+        } else {
+            statusEl.textContent = 'API 不可用 (高危)';
+            updateScore(40, 'Motion', 'DeviceMotionEvent API not supported');
+        }
+    }
+
+    function runAllChecks() {
+        // Add new checks
+        checkWebGL();
+        checkPlugins();
+        checkNetworkType();
+        
+        // Existing checks
+        checkIpAddress();
+        checkCanvasFingerprint();
+        checkMaxTouchPoints();
+        checkBatteryStatus();
+        checkMotion();
+
+        // Add global listener for touch
+        document.body.addEventListener('touchstart', analyzeTouchEvent, { once: true });
+    }
+
+    runAllChecks();
+});
+</script>
+
+</body>
+</html>

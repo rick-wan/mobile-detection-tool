@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>移动端环境检测器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .risk-score {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px;
+            border-radius: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .risk-low {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .risk-medium {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+            color: white;
+        }
+
+        .risk-high {
+            background: linear-gradient(135deg, #f44336, #d32f2f);
+            color: white;
+        }
+
+        .detection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .detection-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #667eea;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .detection-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+        }
+
+        .card-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-icon {
+            font-size: 1.5em;
+        }
+
+        .card-content {
+            line-height: 1.6;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin: 5px 5px 5px 0;
+        }
+
+        .status-safe {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+
+        .status-warning {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .status-danger {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            margin: 20px auto;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.6);
+        }
+
+        .details {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .touch-test-area {
+            width: 100%;
+            height: 150px;
+            background: linear-gradient(45deg, #f0f0f0, #e0e0e0);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 15px 0;
+            border: 2px dashed #ccc;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .touch-test-area:hover {
+            background: linear-gradient(45deg, #e8f4fd, #d1ecf1);
+            border-color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .detection-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 移动端环境检测器</h1>
+            <p>检测模拟器和外挂访问</p>
+        </div>
+        
+        <div class="content">
+            <div id="riskScore" class="risk-score">
+                <div class="loading"></div> 正在分析环境...
+            </div>
+            
+            <button class="btn" onclick="startDetection()">🚀 开始检测</button>
+            
+            <div class="detection-grid">
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">📱</span>
+                        陀螺仪/加速度检测
+                    </div>
+                    <div class="card-content">
+                        <div id="motionStatus">点击开始检测按钮开始</div>
+                        <div class="progress-bar">
+                            <div id="motionProgress" class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <div id="motionDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">👆</span>
+                        触摸事件检测
+                    </div>
+                    <div class="card-content">
+                        <div id="touchStatus">请在下方区域进行触摸操作</div>
+                        <div class="touch-test-area" id="touchArea">
+                            点击或触摸此区域进行测试
+                        </div>
+                        <div id="touchDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">🎨</span>
+                        Canvas指纹
+                    </div>
+                    <div class="card-content">
+                        <div id="canvasStatus">点击开始检测按钮开始</div>
+                        <div id="canvasDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">🔋</span>
+                        电池状态
+                    </div>
+                    <div class="card-content">
+                        <div id="batteryStatus">点击开始检测按钮开始</div>
+                        <div id="batteryDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">✋</span>
+                        最大触摸点
+                    </div>
+                    <div class="card-content">
+                        <div id="touchPointStatus">点击开始检测按钮开始</div>
+                        <div id="touchPointDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="detection-card">
+                    <div class="card-title">
+                        <span class="card-icon">🌐</span>
+                        IP地址信息
+                    </div>
+                    <div class="card-content">
+                        <div id="ipStatus">点击开始检测按钮开始</div>
+                        <div id="ipDetails" class="details" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let detectionData = {
+            motion: { score: 0, detected: false },
+            touch: { score: 0, events: [] },
+            canvas: { score: 0, fingerprint: '' },
+            battery: { score: 0, data: null },
+            touchPoints: { score: 0, max: 0 },
+            ip: { score: 0, data: null }
+        };
+
+        let totalRiskScore = 0;
+
+        // 陀螺仪/加速度检测
+        async function detectMotion() {
+            const statusEl = document.getElementById('motionStatus');
+            const progressEl = document.getElementById('motionProgress');
+            const detailsEl = document.getElementById('motionDetails');
+            
+            statusEl.innerHTML = '<div class="loading"></div> 检测中...请轻微移动设备';
+            
+            return new Promise((resolve) => {
+                let hasMotion = false;
+                let motionData = [];
+                let progress = 0;
+                
+                const progressInterval = setInterval(() => {
+                    progress += 10;
+                    progressEl.style.width = Math.min(progress, 100) + '%';
+                }, 300);
+
+                const handler = (event) => {
+                    if (event.acceleration || event.rotationRate) {
+                        hasMotion = true;
+                        motionData.push({
+                            acceleration: event.acceleration,
+                            rotationRate: event.rotationRate,
+                            timestamp: Date.now()
+                        });
+                    }
+                };
+
+                if (typeof DeviceMotionEvent !== 'undefined') {
+                    window.addEventListener('devicemotion', handler);
+                } else {
+                    clearInterval(progressInterval);
+                    progressEl.style.width = '100%';
+                    detectionData.motion.score = 40;
+                    statusEl.innerHTML = '<span class="status status-danger">❌ 不支持</span> 设备不支持运动传感器';
+                    detailsEl.style.display = 'block';
+                    detailsEl.textContent = 'DeviceMotionEvent API 不可用';
+                    resolve();
+                    return;
+                }
+
+                setTimeout(() => {
+                    window.removeEventListener('devicemotion', handler);
+                    clearInterval(progressInterval);
+                    progressEl.style.width = '100%';
+                    
+                    if (hasMotion && motionData.length > 0) {
+                        detectionData.motion = { score: 0, detected: true, data: motionData };
+                        statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> 检测到真实运动传感器';
+                    } else {
+                        detectionData.motion = { score: 35, detected: false };
+                        statusEl.innerHTML = '<span class="status status-danger">❌ 异常</span> 未检测到运动数据';
+                    }
+                    
+                    detailsEl.style.display = 'block';
+                    detailsEl.textContent = `检测到 ${motionData.length} 个运动事件\n最新数据: ${JSON.stringify(motionData.slice(-1), null, 2)}`;
+                    resolve();
+                }, 3000);
+            });
+        }
+
+        // 触摸事件检测
+        function setupTouchDetection() {
+            const touchArea = document.getElementById('touchArea');
+            const statusEl = document.getElementById('touchStatus');
+            const detailsEl = document.getElementById('touchDetails');
+            
+            let touchEvents = [];
+            let mouseEvents = [];
+
+            const updateTouchStatus = () => {
+                const totalEvents = touchEvents.length + mouseEvents.length;
+                const mouseRatio = totalEvents > 0 ? mouseEvents.length / totalEvents : 0;
+                
+                if (mouseRatio > 0.3) {
+                    detectionData.touch.score = 25;
+                    statusEl.innerHTML = '<span class="status status-danger">❌ 异常</span> 鼠标事件过多，疑似模拟器';
+                } else if (touchEvents.length > 0) {
+                    detectionData.touch.score = 0;
+                    statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> 检测到真实触摸事件';
+                } else {
+                    detectionData.touch.score = 15;
+                    statusEl.innerHTML = '<span class="status status-warning">⚠️ 警告</span> 未检测到触摸事件';
+                }
+                
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `触摸事件: ${touchEvents.length}\n鼠标事件: ${mouseEvents.length}\n鼠标比例: ${(mouseRatio * 100).toFixed(1)}%\n\n最新事件:\n${JSON.stringify([...touchEvents, ...mouseEvents].slice(-3), null, 2)}`;
+                
+                detectionData.touch.events = [...touchEvents, ...mouseEvents];
+                updateRiskScore();
+            };
+
+            touchArea.addEventListener('touchstart', (e) => {
+                touchEvents.push({
+                    type: 'touchstart',
+                    touches: e.touches.length,
+                    force: e.touches[0]?.force || 0,
+                    timestamp: Date.now()
+                });
+                updateTouchStatus();
+            });
+
+            touchArea.addEventListener('touchmove', (e) => {
+                touchEvents.push({
+                    type: 'touchmove',
+                    touches: e.touches.length,
+                    timestamp: Date.now()
+                });
+                updateTouchStatus();
+            });
+
+            touchArea.addEventListener('mousedown', (e) => {
+                mouseEvents.push({
+                    type: 'mousedown',
+                    button: e.button,
+                    timestamp: Date.now()
+                });
+                updateTouchStatus();
+            });
+
+            touchArea.addEventListener('mousemove', (e) => {
+                mouseEvents.push({
+                    type: 'mousemove',
+                    timestamp: Date.now()
+                });
+                updateTouchStatus();
+            });
+        }
+
+        // Canvas指纹检测
+        function detectCanvasFingerprint() {
+            const statusEl = document.getElementById('canvasStatus');
+            const detailsEl = document.getElementById('canvasDetails');
+            
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                canvas.width = 200;
+                canvas.height = 50;
+                
+                // 绘制复杂图案
+                ctx.textBaseline = 'top';
+                ctx.font = '14px Arial';
+                ctx.fillStyle = '#f60';
+                ctx.fillRect(125, 1, 62, 20);
+                ctx.fillStyle = '#069';
+                ctx.fillText('Mobile Test 🎯📱', 2, 15);
+                ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+                ctx.fillText('Canvas fingerprint', 4, 35);
+                
+                const fingerprint = canvas.toDataURL();
+                const hash = btoa(fingerprint).substring(0, 20);
+                
+                detectionData.canvas = { score: 0, fingerprint: hash };
+                statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> Canvas指纹已生成';
+                
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `指纹哈希: ${hash}\n长度: ${fingerprint.length} 字符`;
+                
+            } catch (error) {
+                detectionData.canvas = { score: 20, fingerprint: null };
+                statusEl.innerHTML = '<span class="status status-danger">❌ 异常</span> Canvas创建失败';
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `错误: ${error.message}`;
+            }
+        }
+
+        // 电池状态检测
+        async function detectBattery() {
+            const statusEl = document.getElementById('batteryStatus');
+            const detailsEl = document.getElementById('batteryDetails');
+            
+            try {
+                if ('getBattery' in navigator) {
+                    const battery = await navigator.getBattery();
+                    const batteryData = {
+                        level: battery.level,
+                        charging: battery.charging,
+                        chargingTime: battery.chargingTime,
+                        dischargingTime: battery.dischargingTime
+                    };
+                    
+                    detectionData.battery = { score: 0, data: batteryData };
+                    statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> 电池信息可用';
+                    detailsEl.style.display = 'block';
+                    detailsEl.textContent = `电量: ${(batteryData.level * 100).toFixed(1)}%\n充电状态: ${batteryData.charging ? '充电中' : '未充电'}\n充电时间: ${batteryData.chargingTime === Infinity ? '未知' : batteryData.chargingTime + 's'}\n放电时间: ${batteryData.dischargingTime === Infinity ? '未知' : batteryData.dischargingTime + 's'}`;
+                } else {
+                    detectionData.battery = { score: 15, data: null };
+                    statusEl.innerHTML = '<span class="status status-warning">⚠️ 警告</span> 电池API不可用';
+                    detailsEl.style.display = 'block';
+                    detailsEl.textContent = 'navigator.getBattery() 不支持';
+                }
+            } catch (error) {
+                detectionData.battery = { score: 20, data: null };
+                statusEl.innerHTML = '<span class="status status-danger">❌ 异常</span> 电池检测失败';
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `错误: ${error.message}`;
+            }
+        }
+
+        // 最大触摸点检测
+        function detectMaxTouchPoints() {
+            const statusEl = document.getElementById('touchPointStatus');
+            const detailsEl = document.getElementById('touchPointDetails');
+            
+            const maxTouchPoints = navigator.maxTouchPoints || 0;
+            
+            if (maxTouchPoints === 0) {
+                detectionData.touchPoints = { score: 30, max: 0 };
+                statusEl.innerHTML = '<span class="status status-danger">❌ 异常</span> 不支持多点触控';
+            } else if (maxTouchPoints >= 5) {
+                detectionData.touchPoints = { score: 0, max: maxTouchPoints };
+                statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> 支持多点触控';
+            } else {
+                detectionData.touchPoints = { score: 10, max: maxTouchPoints };
+                statusEl.innerHTML = '<span class="status status-warning">⚠️ 警告</span> 触摸点数量较少';
+            }
+            
+            detailsEl.style.display = 'block';
+            detailsEl.textContent = `最大触摸点: ${maxTouchPoints}\n是否支持触摸: ${navigator.maxTouchPoints > 0 ? '是' : '否'}`;
+        }
+
+        // IP地址检测
+        async function detectIP() {
+            const statusEl = document.getElementById('ipStatus');
+            const detailsEl = document.getElementById('ipDetails');
+            
+            try {
+                // 使用多个IP检测服务
+                const responses = await Promise.allSettled([
+                    fetch('https://api.ipify.org?format=json'),
+                    fetch('https://httpbin.org/ip'),
+                    fetch('https://jsonip.com/')
+                ]);
+                
+                const ipData = {};
+                for (const response of responses) {
+                    if (response.status === 'fulfilled') {
+                        const data = await response.value.json();
+                        if (data.ip) ipData.ip = data.ip;
+                        if (data.origin) ipData.ip = data.origin;
+                    }
+                }
+                
+                detectionData.ip = { score: 0, data: ipData };
+                statusEl.innerHTML = '<span class="status status-safe">✅ 正常</span> IP信息获取成功';
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `IP地址: ${ipData.ip || '获取失败'}\n检测服务: ${responses.filter(r => r.status === 'fulfilled').length}/3 成功`;
+                
+            } catch (error) {
+                detectionData.ip = { score: 10, data: null };
+                statusEl.innerHTML = '<span class="status status-warning">⚠️ 警告</span> IP检测受限';
+                detailsEl.style.display = 'block';
+                detailsEl.textContent = `错误: ${error.message}`;
+            }
+        }
+
+        // 更新风险评分
+        function updateRiskScore() {
+            totalRiskScore = Object.values(detectionData).reduce((sum, item) => sum + item.score, 0);
+            
+            const riskEl = document.getElementById('riskScore');
+            let riskLevel, riskText, riskClass;
+            
+            if (totalRiskScore <= 20) {
+                riskLevel = '低风险';
+                riskText = '环境检测正常，疑似真实移动设备';
+                riskClass = 'risk-low';
+            } else if (totalRiskScore <= 50) {
+                riskLevel = '中风险';
+                riskText = '部分检测异常，需要进一步验证';
+                riskClass = 'risk-medium';
+            } else {
+                riskLevel = '高风险';
+                riskText = '多项检测异常，疑似模拟器或外挂访问';
+                riskClass = 'risk-high';
+            }
+            
+            riskEl.className = `risk-score ${riskClass}`;
+            riskEl.innerHTML = `
+                <div style="font-size: 2em; margin-bottom: 10px;">${totalRiskScore}/100</div>
+                <div>${riskLevel}</div>
+                <div style="font-size: 0.9em; margin-top: 10px; opacity: 0.9;">${riskText}</div>
+            `;
+        }
+
+        // 开始检测
+        async function startDetection() {
+            // 重置数据
+            detectionData = {
+                motion: { score: 0, detected: false },
+                touch: { score: 0, events: [] },
+                canvas: { score: 0, fingerprint: '' },
+                battery: { score: 0, data: null },
+                touchPoints: { score: 0, max: 0 },
+                ip: { score: 0, data: null }
+            };
+            
+            // 并行执行检测
+            await Promise.all([
+                detectMotion(),
+                detectBattery(),
+                detectIP()
+            ]);
+            
+            // 同步检测
+            detectCanvasFingerprint();
+            detectMaxTouchPoints();
+            
+            updateRiskScore();
+        }
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            setupTouchDetection();
+            // 自动开始检测
+            setTimeout(startDetection, 1000);
+        });
+    </script>
+</body>
+</html>

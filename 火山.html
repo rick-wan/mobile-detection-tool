@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>环境快速检测（增强版）</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        body { padding: 20px; }
+        .result-card { margin: 10px 0; padding: 12px; border-radius: 6px; font-size: 14px; }
+        .pass { border: 1px solid #28a745; background-color: #f8f9fa; }
+        .fail { border: 1px solid #dc3545; background-color: #fff3f4; }
+        .result-icon { font-size: 16px; margin-right: 8px; }
+        .pass-icon { color: #28a745; }
+        .fail-icon { color: #dc3545; }
+        .alert { font-size: 15px; margin-top: 15px; }
+        .prompt { text-align: center; margin: 15px 0; color: #666; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <h4 class="text-center mb-3">环境快速检测（增强版）</h4>
+    <div class="prompt" id="touchPrompt">请触摸屏幕完成检测（3秒内有效）</div>
+
+    <!-- 检测结果区域 -->
+    <div id="results" class="d-none">
+        <!-- IP检测 -->
+        <div class="result-card" id="ipCard">
+            <p id="ipResult">加载中...</p>
+        </div>
+        <!-- 陀螺仪检测 -->
+        <div class="result-card" id="motionCard">
+            <p id="motionResult">加载中...</p>
+        </div>
+        <!-- 触摸检测 -->
+        <div class="result-card" id="touchCard">
+            <p id="touchResult">加载中...</p>
+        </div>
+        <!-- WebGL检测（新增） -->
+        <div class="result-card" id="webglCard">
+            <p id="webglResult">加载中...</p>
+        </div>
+        <!-- 音频检测（新增） -->
+        <div class="result-card" id="audioCard">
+            <p id="audioResult">加载中...</p>
+        </div>
+        <!-- Canvas指纹 -->
+        <div class="result-card" id="canvasCard">
+            <p id="canvasResult">加载中...</p>
+        </div>
+        <!-- 电池检测 -->
+        <div class="result-card" id="batteryCard">
+            <p id="batteryResult">加载中...</p>
+        </div>
+        <!-- 最大触摸点 -->
+        <div class="result-card" id="touchPointsCard">
+            <p id="touchPointsResult">加载中...</p>
+        </div>
+
+        <!-- 综合结果 -->
+        <div class="alert" id="finalResult" role="alert">
+            检测中...
+        </div>
+    </div>
+
+    <script>
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const updateResult = (cardId, resultId, isPass, message) => {
+            const card = document.getElementById(cardId);
+            const result = document.getElementById(resultId);
+            card.className = `result-card ${isPass ? 'pass' : 'fail'}`;
+            result.innerHTML = `${isPass ? '<span class="result-icon pass-icon">✅</span>' : '<span class="result-icon fail-icon">❌</span>'} ${message}`;
+        };
+
+        // 1. IP检测
+        const getIPInfo = async () => {
+            try {
+                const response = await fetch('https://ipapi.co/json/');
+                const data = await response.json();
+                return {
+                    ip: data.ip,
+                    isp: data.isp,
+                    isDataCenter: data.isp?.includes('Data Center') || data.isp?.includes('Cloud')
+                };
+            } catch (e) {
+                return { error: 'IP检测失败' };
+            }
+        };
+
+        // 2. 陀螺仪检测（1秒收集）
+        const getDeviceMotion = () => {
+            return new Promise(resolve => {
+                let data = { hasMotion: false, gravityZ: 0, xVariance: 0, yVariance: 0, error: '' };
+                const samples = [];
+                const motionHandler = e => {
+                    const { x, y, z } = e.accelerationIncludingGravity;
+                    samples.push({ x, y, z });
+                    data.hasMotion = true;
+                };
+                window.addEventListener('devicemotion', motionHandler);
+                setTimeout(() => {
+                    window.removeEventListener('devicemotion', motionHandler);
+                    if (!data.hasMotion) {
+                        data.error = '未检测到传感器（需授权运动权限）';
+                        resolve(data);
+                        return;
+                    }
+                    data.gravityZ = samples.reduce((sum, s) => sum + s.z, 0) / samples.length;
+                    const xMean = samples.reduce((sum, s) => sum + s.x, 0) / samples.length;
+                    const yMean = samples.reduce((sum, s) => sum + s.y, 0) / samples.length;
+                    data.xVariance = samples.reduce((sum, s) => sum + Math.pow(s.x - xMean, 2), 0) / samples.length;
+                    data.yVariance = samples.reduce((sum, s) => sum + Math.pow(s.y - yMean, 2), 0) / samples.length;
+                    resolve(data);
+                }, 1000);
+            });
+        };
+
+        // 3. 触摸检测（3秒超时）
+        const getTouchData = () => {
+            return new Promise(resolve => {
+                const data = { hasValidTouch: false, radiusX: 0, radiusY: 0, eventOrder: [], error: '' };
+                let timeoutId;
+                const touchstartHandler = e => {
+                    if (e.touches.length !== 1) return;
+                    const touch = e.touches[0];
+                    data.radiusX = touch.radiusX;
+                    data.radiusY = touch.radiusY;
+                    data.eventOrder.push('touchstart');
+                };
+                const touchendHandler = e => {
+                    data.eventOrder.push('touchend');
+                    data.hasValidTouch = true;
+                    clearTimeout(timeoutId);
+                    cleanup();
+                    resolve(data);
+                };
+                const cleanup = () => {
+                    window.removeEventListener('touchstart', touchstartHandler);
+                    window.removeEventListener('touchend', touchendHandler);
+                    document.getElementById('touchPrompt').classList.add('d-none');
+                };
+                window.addEventListener('touchstart', touchstartHandler);
+                window.addEventListener('touchend', touchendHandler);
+                timeoutId = setTimeout(() => {
+                    data.error = '未检测到触摸操作';
+                    cleanup();
+                    resolve(data);
+                }, 3000);
+            });
+        };
+
+        // 4. WebGL检测（新增）
+        const getWebGLInfo = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+                if (!gl) return { error: '不支持WebGL' };
+                return {
+                    renderer: gl.getParameter(gl.RENDERER), // GPU渲染器（核心）
+                    vendor: gl.getParameter(gl.VENDOR),     // GPU供应商
+                    extensions: gl.getSupportedExtensions().join(',')
+                };
+            } catch (e) {
+                return { error: 'WebGL检测失败' };
+            }
+        };
+
+        // 5. 音频检测（新增）
+        const getAudioInfo = () => {
+            try {
+                // 创建音频上下文（兼容不同浏览器）
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const audioContext = new AudioContext();
+                const sampleRate = audioContext.sampleRate; // 采样率（真实手机多为44100/48000Hz）
+                const channelCount = audioContext.destination.channelCount; // 声道数（真实手机多为2）
+                audioContext.close(); // 释放资源
+                return {
+                    sampleRate: sampleRate,
+                    channelCount: channelCount,
+                    supported: true
+                };
+            } catch (e) {
+                return { error: '音频设备检测失败' };
+            }
+        };
+
+        // 6. Canvas指纹
+        const getCanvasFingerprint = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 256; canvas.height = 256;
+                ctx.font = '16px Arial'; ctx.textBaseline = 'top';
+                ctx.fillStyle = '#f60'; ctx.fillRect(100, 100, 62, 20);
+                ctx.fillStyle = '#069'; ctx.fillText('Hello, World!', 110, 110);
+                return canvas.toDataURL('image/png').slice(0, 100);
+            } catch (e) { return null; }
+        };
+
+        // 7. 电池检测
+        const getBatteryStatus = async () => {
+            if (!navigator.getBattery) return { error: '不支持电池检测' };
+            try {
+                const battery = await navigator.getBattery();
+                return { level: battery.level, charging: battery.charging, chargingTime: battery.chargingTime };
+            } catch (e) { return { error: '电池检测失败' }; }
+        };
+
+        // 8. 最大触摸点
+        const getMaxTouchPoints = () => navigator.maxTouchPoints || 0;
+
+        // 综合判断（新增WebGL+音频规则）
+        const judgeIsBot = (results) => {
+            const { ip, motion, touch, webgl, audio, canvas, battery, touchPoints } = results;
+            let reasons = [];
+
+            // 原规则
+            if (ip.error || ip.isDataCenter) reasons.push('IP异常');
+            if (motion.error || motion.gravityZ < 9 || motion.gravityZ > 10 || motion.xVariance < 0.01 || motion.yVariance < 0.01) reasons.push('陀螺仪异常');
+            if (touch.error || !touch.hasValidTouch || touch.radiusX < 2 || touch.radiusY < 2 || !touch.eventOrder.includes('touchstart') || !touch.eventOrder.includes('touchend')) reasons.push('触摸异常');
+            if (!canvas) reasons.push('Canvas异常');
+            if (battery.error || battery.level < 0 || battery.level > 1 || (battery.charging && battery.chargingTime === 0)) reasons.push('电池异常');
+            if (touchPoints < 2) reasons.push('触摸点不足');
+
+            // 新增WebGL规则
+            if (webgl.error) {
+                reasons.push('WebGL异常');
+            } else {
+                const isSoftwareRender = webgl.renderer.toLowerCase().includes('llvmpipe') || webgl.renderer.toLowerCase().includes('swiftshader') || webgl.renderer.toLowerCase().includes('microsoft basic render driver');
+                const isMobileGPU = webgl.renderer.toLowerCase().includes('apple a') || webgl.renderer.toLowerCase().includes('adreno') || webgl.renderer.toLowerCase().includes('mali');
+                if (isSoftwareRender || !isMobileGPU) {
+                    reasons.push('WebGL异常（软件渲染/非手机GPU）');
+                }
+            }
+
+            // 新增音频规则
+            if (audio.error) {
+                reasons.push('音频异常');
+            } else {
+                const validSampleRate = audio.sampleRate === 44100 || audio.sampleRate === 48000;
+                const validChannelCount = audio.channelCount === 2;
+                if (!validSampleRate || !validChannelCount) {
+                    reasons.push(`音频异常（采样率${audio.sampleRate}Hz/声道数${audio.channelCount}，不符手机标准）`);
+                }
+            }
+
+            return { isBot: reasons.length > 0, reasons: reasons };
+        };
+
+        // 主检测流程（自动触发）
+        const startTest = async () => {
+            document.getElementById('results').classList.remove('d-none');
+            try {
+                // 并行执行所有检测（总时间≤3秒）
+                const [ipInfo, motionData, touchData, webglInfo, audioInfo, canvasFingerprint, batteryStatus, maxTouchPoints] = await Promise.all([
+                    getIPInfo(),
+                    getDeviceMotion(),
+                    getTouchData(),
+                    getWebGLInfo(),
+                    getAudioInfo(),
+                    getCanvasFingerprint(),
+                    getBatteryStatus(),
+                    getMaxTouchPoints()
+                ]);
+
+                // 更新各维度结果
+                // IP
+                ipInfo.error ? 
+                    updateResult('ipCard', 'ipResult', false, `IP：${ipInfo.error}`) :
+                    updateResult('ipCard', 'ipResult', !ipInfo.isDataCenter, `IP：${ipInfo.ip}（${ipInfo.isDataCenter ? '数据中心' : '正常'}）`);
+                // 陀螺仪
+                motionData.error ?
+                    updateResult('motionCard', 'motionResult', false, `陀螺仪：${motionData.error}`) :
+                    updateResult('motionCard', 'motionResult', motionData.gravityZ >=9 && motionData.gravityZ <=10 && motionData.xVariance>0.01 && motionData.yVariance>0.01, 
+                        `重力Z：${motionData.gravityZ.toFixed(2)}，波动：${motionData.xVariance.toFixed(4)}/${motionData.yVariance.toFixed(4)}`);
+                // 触摸
+                touchData.error ?
+                    updateResult('touchCard', 'touchResult', false, `触摸：${touchData.error}`) :
+                    updateResult('touchCard', 'touchResult', touchData.hasValidTouch && touchData.radiusX>=2 && touchData.radiusY>=2 && touchData.eventOrder.includes('touchstart') && touchData.eventOrder.includes('touchend'),
+                        `半径：${touchData.radiusX.toFixed(1)}x${touchData.radiusY.toFixed(1)}，顺序：${touchData.eventOrder.join('→')}`);
+                // WebGL（新增）
+                if (webglInfo.error) {
+                    updateResult('webglCard', 'webglResult', false, `WebGL：${webglInfo.error}`);
+                } else {
+                    const isSoftwareRender = webglInfo.renderer.toLowerCase().includes('llvmpipe') || webglInfo.renderer.toLowerCase().includes('swiftshader') || webglInfo.renderer.toLowerCase().includes('microsoft basic render driver');
+                    const isMobileGPU = webglInfo.renderer.toLowerCase().includes('apple a') || webglInfo.renderer.toLowerCase().includes('adreno') || webglInfo.renderer.toLowerCase().includes('mali');
+                    const isPass = !isSoftwareRender && isMobileGPU;
+                    updateResult('webglCard', 'webglResult', isPass, `GPU：${webglInfo.renderer}，供应商：${webglInfo.vendor}，${isPass ? '真实手机GPU' : '软件渲染'}`);
+                }
+                // 音频（新增）
+                if (audioInfo.error) {
+                    updateResult('audioCard', 'audioResult', false, `音频：${audioInfo.error}`);
+                } else {
+                    const validSampleRate = audioInfo.sampleRate === 44100 || audioInfo.sampleRate === 48000;
+                    const validChannelCount = audioInfo.channelCount === 2;
+                    const isPass = validSampleRate && validChannelCount;
+                    updateResult('audioCard', 'audioResult', isPass, `采样率：${audioInfo.sampleRate}Hz，声道数：${audioInfo.channelCount}，${isPass ? '正常' : '异常'}`);
+                }
+                // Canvas
+                !canvasFingerprint ?
+                    updateResult('canvasCard', 'canvasResult', false, 'Canvas：生成失败') :
+                    updateResult('canvasCard', 'canvasResult', true, `Canvas：${canvasFingerprint}`);
+                // 电池
+                batteryStatus.error ?
+                    updateResult('batteryCard', 'batteryResult', false, `电池：${batteryStatus.error}`) :
+                    updateResult('batteryCard', 'batteryResult', batteryStatus.level>=0 && batteryStatus.level<=1 && !(batteryStatus.charging && batteryStatus.chargingTime===0),
+                        `电量：${(batteryStatus.level*100).toFixed(0)}%，充电：${batteryStatus.charging ? '是' : '否'}`);
+                // 最大触摸点
+                updateResult('touchPointsCard', 'touchPointsResult', maxTouchPoints>=2, `触摸点：${maxTouchPoints}（${maxTouchPoints>=2 ? '正常' : '不足'}）`);
+
+                // 综合结果
+                const finalJudge = judgeIsBot({ 
+                    ip: ipInfo, motion: motionData, touch: touchData, webgl: webglInfo, audio: audioInfo, 
+                    canvas: canvasFingerprint, battery: batteryStatus, touchPoints: maxTouchPoints 
+                });
+                const finalResult = document.getElementById('finalResult');
+                if (finalJudge.isBot) {
+                    finalResult.className = 'alert alert-danger';
+                    finalResult.textContent = `疑似外挂！原因：${finalJudge.reasons.join('、')}`;
+                } else {
+                    finalResult.className = 'alert alert-success';
+                    finalResult.textContent = '正常用户，可继续预约';
+                }
+            } catch (e) {
+                console.error('检测失败：', e);
+                document.getElementById('finalResult').className = 'alert alert-danger';
+                document.getElementById('finalResult').textContent = '检测错误，请重试';
+            }
+        };
+
+        // 页面加载完成自动检测
+        document.addEventListener('DOMContentLoaded', startTest);
+    </script>
+</body>
+</html>
